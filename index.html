@@ -647,7 +647,7 @@ const submitBtn  = document.getElementById('submit-btn');
 const submitText = document.getElementById('submit-text');
 const status     = document.getElementById('form-status');
 const API_BASE   = (window.location.port === '5500' || window.location.port === '5501' || window.location.protocol === 'file:')
-  ? 'http://127.0.0.1:3000'
+  ? 'http://127.0.0.1:3001'
   : '';
 const INQUIRY_URL = `${API_BASE}/send-inquiry`;
 
@@ -700,7 +700,7 @@ form.addEventListener('submit', async e=>{
     }
   }catch(err){
     const msg = (err instanceof TypeError && /fetch/i.test(err.message))
-      ? 'Cannot reach backend. Start npm start and keep server.js running on port 3000.'
+      ? 'Cannot reach backend. Start npm start and keep server.js running on port 3001.'
       : err.message;
     status.className='form-status error';
     status.textContent='âœ• '+msg;
@@ -822,3 +822,4 @@ document.querySelectorAll('.reveal').forEach(el=>observer.observe(el));
 </script>
 </body>
 </html>
+
