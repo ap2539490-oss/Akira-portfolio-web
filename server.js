@@ -1,17 +1,17 @@
-const express = require("express");
+﻿const express = require("express");
 const nodemailer = require("nodemailer");
 const cors = require("cors");
 const path = require("path");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 
-// ─── Middleware ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ Middleware â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname)));   // serves index.html
 
-// ─── Nodemailer Transporter ───────────────────────────────────────────────────
+// â”€â”€â”€ Nodemailer Transporter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const transporter = nodemailer.createTransport({
   service: "gmail",
   auth: {
@@ -20,254 +20,140 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// ─── HTML Email Template ──────────────────────────────────────────────────────
+// Email template helpers
+const EDIT_LABELS = {
+  "normal-edit": "Normal Edit",
+  "vfx": "VFX",
+  "motion-graph": "Motion Graphics Edit",
+  "instagram-reel": "Instagram Reel",
+  "youtube-content": "YouTube Content",
+  "other": "Other",
+};
+
+function getEditLabel(editType) {
+  return EDIT_LABELS[editType] || editType || "Not specified";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildEmailText({ name, email, editType, price, description }) {
+  const submittedAt = new Date().toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+
+  return [
+    "AKIRA PORTFOLIO - NEW CLIENT INQUIRY",
+    "",
+    `Submitted: ${submittedAt}`,
+    `Client Name: ${name || "Not provided"}`,
+    `Client Email: ${email || "Not provided"}`,
+    `Edit Type: ${getEditLabel(editType)}`,
+    `Budget: ${price || "Not specified"}`,
+    "",
+    "Project Description:",
+    description || "No description provided.",
+  ].join("\n");
+}
+
 function buildEmailHTML({ name, email, editType, price, description }) {
-  const editLabels = {
-    "normal-edit":       "Normal Edit",
-    "vfx":               "VFX",
-    "motion-graph":      "Motion Graphics Edit",
-    "instagram-reel":    "Instagram Reel",
-    "youtube-content":   "YouTube Content",
-    "other":             "Other",
-  };
-  const label = editLabels[editType] || editType;
+  const submittedAt = new Date().toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Kolkata",
+  });
+
+  const safeName = escapeHtml(name || "Not provided");
+  const safeEmail = escapeHtml(email || "Not provided");
+  const safeEditType = escapeHtml(getEditLabel(editType));
+  const safeBudget = escapeHtml(price || "Not specified");
+  const safeDescription = escapeHtml(description || "No description provided.").replace(/\r?\n/g, "<br />");
+  const safeSubmittedAt = escapeHtml(submittedAt);
 
   return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1.0" />
-<title>New Project Inquiry — AKIRA Studio</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&display=swap');
-  body { margin:0; padding:0; background:#020408; font-family:'Rajdhani',Arial,sans-serif; }
-  .wrapper { max-width:640px; margin:0 auto; background:#020408; }
-
-  /* ── Header ── */
-  .header {
-    background: linear-gradient(135deg, #0d0d1a 0%, #080d14 100%);
-    border-bottom: 2px solid #00f0ff;
-    padding: 40px 40px 30px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-  }
-  .header::before {
-    content: '';
-    position: absolute; inset: 0;
-    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.04) 2px,rgba(0,0,0,.04) 4px);
-    pointer-events: none;
-  }
-  .header .logo {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 36px;
-    letter-spacing: 12px;
-    color: #00f0ff;
-    text-shadow: 0 0 20px rgba(0,240,255,.6);
-    margin: 0 0 6px;
-  }
-  .header .tagline {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 4px;
-    color: #4a6070;
-    text-transform: uppercase;
-  }
-  .header .badge {
-    display: inline-block;
-    margin-top: 18px;
-    padding: 6px 18px;
-    border: 1px solid #ff2d6b;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 3px;
-    color: #ff2d6b;
-    text-transform: uppercase;
-  }
-
-  /* ── Body ── */
-  .body { padding: 40px; background: #080d14; }
-
-  .intro {
-    font-size: 15px;
-    color: #4a6070;
-    letter-spacing: 1px;
-    margin-bottom: 32px;
-    padding-bottom: 24px;
-    border-bottom: 1px solid rgba(255,255,255,.05);
-    line-height: 1.7;
-  }
-  .intro strong { color: #00f0ff; }
-
-  /* ── Detail Rows ── */
-  .section-label {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 4px;
-    color: #ff2d6b;
-    text-transform: uppercase;
-    margin-bottom: 16px;
-  }
-
-  .detail-card {
-    background: #0d1520;
-    border: 1px solid rgba(0,240,255,.08);
-    border-left: 3px solid #00f0ff;
-    padding: 0;
-    margin-bottom: 12px;
-    overflow: hidden;
-  }
-  .detail-row {
-    display: flex;
-    align-items: stretch;
-  }
-  .detail-key {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: #4a6070;
-    text-transform: uppercase;
-    background: rgba(0,240,255,.03);
-    padding: 14px 20px;
-    min-width: 130px;
-    display: flex;
-    align-items: center;
-    border-right: 1px solid rgba(0,240,255,.08);
-  }
-  .detail-val {
-    font-size: 16px;
-    font-weight: 600;
-    color: #c8d8e8;
-    padding: 14px 20px;
-    display: flex;
-    align-items: center;
-    flex: 1;
-    letter-spacing: .5px;
-  }
-  .detail-val.accent { color: #00f0ff; }
-  .detail-val.pink   { color: #ff2d6b; }
-  .detail-val.gold   { color: #ffd700; }
-
-  /* ── Description Block ── */
-  .desc-block {
-    background: #0d1520;
-    border: 1px solid rgba(0,240,255,.08);
-    border-left: 3px solid #7b2fff;
-    padding: 20px 24px;
-    margin-top: 8px;
-    margin-bottom: 32px;
-  }
-  .desc-block p {
-    font-size: 15px;
-    color: #c8d8e8;
-    line-height: 1.8;
-    margin: 0;
-    font-weight: 300;
-    white-space: pre-wrap;
-  }
-
-  /* ── CTA ── */
-  .cta-wrap { text-align: center; padding: 20px 0 8px; }
-  .cta-btn {
-    display: inline-block;
-    padding: 14px 40px;
-    background: transparent;
-    border: 1px solid #ff2d6b;
-    color: #ff2d6b !important;
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 13px;
-    letter-spacing: 4px;
-    text-transform: uppercase;
-    text-decoration: none;
-  }
-
-  /* ── Footer ── */
-  .foot {
-    background: #020408;
-    border-top: 1px solid rgba(255,255,255,.05);
-    padding: 24px 40px;
-    text-align: center;
-  }
-  .foot p {
-    font-family: 'Share Tech Mono', monospace;
-    font-size: 10px;
-    letter-spacing: 2px;
-    color: #2a3a48;
-    margin: 0;
-    text-transform: uppercase;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Client Inquiry - AKIRA Portfolio</title>
 </head>
-<body>
-<div class="wrapper">
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;padding:20px 10px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:680px;background:#ffffff;border:1px solid #dbe3ee;">
+          <tr>
+            <td style="padding:24px;border-bottom:4px solid #0ea5e9;background:#0f172a;color:#ffffff;">
+              <p style="margin:0;font-size:12px;letter-spacing:1px;color:#7dd3fc;font-weight:700;">AKIRA PORTFOLIO</p>
+              <h1 style="margin:8px 0 0;font-size:26px;line-height:1.3;">New Client Inquiry</h1>
+              <p style="margin:10px 0 0;font-size:13px;color:#cbd5e1;">Submitted: ${safeSubmittedAt}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px;">
+              <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#1e293b;">
+                A new inquiry was submitted from your website. Client information is below.
+              </p>
 
-  <!-- Header -->
-  <div class="header">
-    <div class="logo">AKIRA</div>
-    <div class="tagline">// VFX &amp; Video Editor — Studio</div>
-    <div class="badge">⚡ New Project Inquiry</div>
-  </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #cbd5e1;border-collapse:collapse;">
+                <tr>
+                  <td style="width:170px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#334155;">Client Name</td>
+                  <td style="padding:12px;border:1px solid #cbd5e1;font-size:15px;color:#0f172a;font-weight:600;">${safeName}</td>
+                </tr>
+                <tr>
+                  <td style="width:170px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#334155;">Client Email</td>
+                  <td style="padding:12px;border:1px solid #cbd5e1;font-size:15px;font-weight:600;">
+                    <a href="mailto:${safeEmail}" style="color:#0369a1;text-decoration:none;">${safeEmail}</a>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="width:170px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#334155;">Edit Type</td>
+                  <td style="padding:12px;border:1px solid #cbd5e1;font-size:15px;color:#0f172a;font-weight:600;">${safeEditType}</td>
+                </tr>
+                <tr>
+                  <td style="width:170px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#334155;">Budget</td>
+                  <td style="padding:12px;border:1px solid #cbd5e1;font-size:15px;color:#0f172a;font-weight:600;">${safeBudget}</td>
+                </tr>
+              </table>
 
-  <!-- Body -->
-  <div class="body">
-    <p class="intro">
-      Ek naya client aaya hai! <strong>${name}</strong> ne tera portfolio dekha aur kuch banwana chahte hain.
-      Neeche saari details hain — jaldi reply karo! 🚀
-    </p>
+              <h2 style="margin:22px 0 10px;font-size:18px;color:#0f172a;">Project Description</h2>
+              <div style="padding:14px;border:1px solid #cbd5e1;background:#f8fafc;font-size:15px;line-height:1.7;color:#0f172a;">
+                ${safeDescription}
+              </div>
 
-    <div class="section-label">// Client Details</div>
-
-    <div class="detail-card">
-      <div class="detail-row">
-        <span class="detail-key">Name</span>
-        <span class="detail-val accent">${name}</span>
-      </div>
-    </div>
-
-    <div class="detail-card">
-      <div class="detail-row">
-        <span class="detail-key">Email</span>
-        <span class="detail-val"><a href="mailto:${email}" style="color:#00f0ff;text-decoration:none;">${email}</a></span>
-      </div>
-    </div>
-
-    <div class="detail-card" style="border-left-color:#ff2d6b;">
-      <div class="detail-row">
-        <span class="detail-key">Edit Type</span>
-        <span class="detail-val pink">${label}</span>
-      </div>
-    </div>
-
-    <div class="detail-card" style="border-left-color:#ffd700; margin-bottom:24px;">
-      <div class="detail-row">
-        <span class="detail-key">Budget</span>
-        <span class="detail-val gold">${price || "Not specified"}</span>
-      </div>
-    </div>
-
-    <div class="section-label">// Project Description</div>
-    <div class="desc-block">
-      <p>${description || "No description provided."}</p>
-    </div>
-
-    <div class="cta-wrap">
-      <a href="mailto:${email}" class="cta-btn">Reply to Client →</a>
-    </div>
-  </div>
-
-  <!-- Footer -->
-  <div class="foot">
-    <p>© 2026 AKIRA Studio — This email was sent from your portfolio contact form</p>
-  </div>
-
-</div>
+              <div style="margin-top:20px;">
+                <a href="mailto:${safeEmail}" style="display:inline-block;padding:12px 20px;background:#0f172a;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;">
+                  Reply to Client
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 24px;background:#f8fafc;border-top:1px solid #dbe3ee;">
+              <p style="margin:0;font-size:12px;color:#475569;">
+                Sent automatically from your AKIRA portfolio contact form.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
   `;
 }
 
-// ─── Route: Send Mail ─────────────────────────────────────────────────────────
+// â”€â”€â”€ Route: Send Mail â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.post("/send-inquiry", async (req, res) => {
   const { name, email, editType, price, description } = req.body;
 
@@ -280,7 +166,8 @@ app.post("/send-inquiry", async (req, res) => {
     from: `"AKIRA Portfolio" <akirastudio106@gmail.com>`,
     to: "akirastudio106@gmail.com",
     replyTo: email,
-    subject: `🎬 New Inquiry: ${editType.toUpperCase()} — ${name}`,
+    subject: `New Inquiry: ${getEditLabel(editType)} - ${name}`,
+    text: buildEmailText({ name, email, editType, price, description }),
     html: buildEmailHTML({ name, email, editType, price, description }),
   };
 
@@ -293,7 +180,7 @@ app.post("/send-inquiry", async (req, res) => {
   }
 });
 
-// ─── Start ────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Start â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 app.listen(PORT, () => {
-  console.log(`✅  AKIRA Studio server running → http://localhost:${PORT}`);
+  console.log(`  AKIRA Studio server running  http://localhost:${PORT}`);
 });
